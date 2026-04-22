@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inline Translate</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main class="popup">
+      <section class="panel compact">
+        <div class="topline">
+          <div>
+            <p class="eyebrow">Inline Translate</p>
+            <h1>Inline Translate</h1>
+          </div>
+          <button id="openOptions" class="icon-button" type="button" title="Open Advanced Settings" aria-label="Open Advanced Settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.49-.42h-3.84a.5.5 0 0 0-.49.42l-.36 2.54c-.58.23-1.12.54-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94L2.83 14.52a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.5.4 1.05.72 1.63.94l.36 2.54c.04.24.25.42.49.42h3.84c.24 0 .45-.18.49-.42l.36-2.54c.58-.23 1.12-.54 1.63-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="fields">
+          <label class="field">
+            <span title="Source language passed into Chrome's translation pipeline. Selecting Auto Detect uses the built-in Language Detector API first.">源语言</span>
+            <select id="sourceLanguage"></select>
+          </label>
+          <label class="field">
+            <span title="Target language for Chrome's built-in Translator API. Only this language receives translated output.">目标语言</span>
+            <select id="targetLanguage"></select>
+          </label>
+        </div>
+
+        <div class="status-grid">
+          <div class="status-card">
+            <span class="status-name" title="Status of Chrome's built-in Translator API for the currently selected language pair. This reflects whether the on-device translation resources for this pair are ready, downloadable, downloading, unsupported, or unavailable.">Translator API</span>
+            <span id="translatorBadge" class="badge neutral">检查中</span>
+          </div>
+          <div class="status-card">
+            <span class="status-name" title="Status of Chrome's built-in Language Detector API. It is only required when Source Language is set to Auto Detect.">Language Detector API</span>
+            <span id="detectorBadge" class="badge neutral">检查中</span>
+          </div>
+        </div>
+
+        <p id="statusText" class="status-line">正在检查当前状态...</p>
+
+        <div id="downloadSection" class="download-section" hidden>
+          <div class="progress-row">
+            <div class="progress-track" aria-hidden="true">
+              <div id="progressFill" class="progress-fill"></div>
+            </div>
+            <span id="progressText" class="progress-text">0%</span>
+          </div>
+          <button id="prepareModel" class="secondary" type="button">准备能力</button>
+        </div>
+
+        <div class="actions">
+          <button id="translateAll" type="button">翻译整页</button>
+          <button id="collapseAll" class="ghost" type="button">收起</button>
+        </div>
+      </section>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

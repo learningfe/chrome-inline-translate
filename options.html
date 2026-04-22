@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inline Translate Options</title>
+    <style>
+      :root {
+        --bg: #fcfcf9;
+        --card: #ffffff;
+        --text: #172033;
+        --muted: #5b6578;
+        --accent: #9a3412;
+      }
+
+      body {
+        margin: 0;
+        background:
+          linear-gradient(135deg, rgba(251, 191, 36, 0.16), transparent 36%),
+          linear-gradient(180deg, #fffef7 0%, #f8f4ea 100%);
+        color: var(--text);
+        font: 15px/1.6 Georgia, "Noto Serif SC", serif;
+      }
+
+      main {
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 48px 20px 72px;
+      }
+
+      .card {
+        padding: 24px;
+        border-radius: 22px;
+        background: rgba(255, 255, 255, 0.92);
+        box-shadow: 0 18px 40px rgba(23, 32, 51, 0.08);
+      }
+
+      h1 {
+        margin: 0 0 10px;
+        font-size: 36px;
+        line-height: 1.08;
+      }
+
+      p {
+        color: var(--muted);
+      }
+
+      textarea {
+        width: 100%;
+        min-height: 420px;
+        margin-top: 18px;
+        padding: 18px;
+        border: 1px solid rgba(23, 32, 51, 0.12);
+        border-radius: 16px;
+        background: #fffdf8;
+        color: var(--text);
+        font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+        box-sizing: border-box;
+      }
+
+      .actions {
+        display: flex;
+        gap: 12px;
+        margin-top: 18px;
+      }
+
+      button {
+        padding: 12px 18px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--accent);
+        color: #fff;
+        font: 600 14px/1.2 system-ui, sans-serif;
+        cursor: pointer;
+      }
+
+      .ghost {
+        background: #efe6d8;
+        color: #8a2d0c;
+      }
+
+      #message {
+        margin-top: 14px;
+        min-height: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="card">
+        <h1>高级规则配置</h1>
+        <p>可以配置默认可翻译选择器、站点级覆盖规则、最短文本长度和语言参数。JSON 保存到 <code>chrome.storage.sync</code>。</p>
+        <textarea id="configEditor" spellcheck="false"></textarea>
+        <div class="actions">
+          <button id="save" type="button">保存配置</button>
+          <button id="reset" type="button" class="ghost">恢复默认</button>
+        </div>
+        <p id="message"></p>
+      </section>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>
