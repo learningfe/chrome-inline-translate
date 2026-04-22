@@ -24,6 +24,23 @@
 - `docs/decisions/*.md`: 方案演进、踩坑记录、架构决策
 - `AGENTS.md`: 项目地图、维护规则、测试入口
 
+## 发布 Release
+
+GitHub Actions 会在推送 `v*` 标签时自动创建 Release，并上传可加载的扩展 zip。
+
+发布步骤：
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+注意：
+
+- tag 必须使用 `v{manifest.version}` 格式，例如 `manifest.json` 里是 `0.1.0`，tag 就必须是 `v0.1.0`
+- workflow 会先校验 tag 和 `manifest.json` 版本一致，再检查 JavaScript 语法
+- Release 产物名类似 `inline-translate-v0.1.0.zip`，只包含扩展运行所需的 `manifest.json`、脚本、HTML 和 CSS 文件
+
 ## 为什么要用桥接脚本
 
 Chrome 的内置 AI API 更新较快，而且很多能力更适合在页面主世界直接调用。这个原型把职责拆成两层：

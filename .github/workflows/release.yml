@@ -1,0 +1,61 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Validate tag and manifest version
+        run: |
+          TAG_NAME="${GITHUB_REF_NAME}"
+          MANIFEST_VERSION="$(node -p "require('./manifest.json').version")"
+
+          if [ "${TAG_NAME}" != "v${MANIFEST_VERSION}" ]; then
+            echo "Tag ${TAG_NAME} does not match manifest version v${MANIFEST_VERSION}."
+            exit 1
+          fi
+
+      - name: Validate JavaScript syntax
+        run: |
+          node --check content.js
+          node --check page-bridge.js
+          node --check popup.js
+          node --check options.js
+
+      - name: Package extension
+        run: |
+          TAG_NAME="${GITHUB_REF_NAME}"
+          ZIP_NAME="inline-translate-${TAG_NAME}.zip"
+
+          zip -r "${ZIP_NAME}" \
+            manifest.json \
+            content.js \
+            content.css \
+            page-bridge.js \
+            popup.html \
+            popup.css \
+            popup.js \
+            options.html \
+            options.js
+
+          echo "ZIP_NAME=${ZIP_NAME}" >> "${GITHUB_ENV}"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" "${ZIP_NAME}" \
+            --title "Inline Translate ${GITHUB_REF_NAME}" \
+            --generate-notes
