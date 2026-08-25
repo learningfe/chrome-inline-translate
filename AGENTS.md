@@ -74,6 +74,24 @@ Use these layers of verification after changing inline rendering or translation 
 - Separate layout replication from visual-style replication.
 - Preserve original user goals even when implementation changes.
 - When adding a new heuristic, explain:
-  - why it is generic
-  - what class of pages it improves
-  - what risk it introduces
+ - why it is generic
+ - what class of pages it improves
+ - what risk it introduces
+
+## Cursor Cloud specific instructions
+
+This is a zero-dependency Chrome MV3 extension: plain JS/HTML/CSS with no `package.json`, lockfile, build step, or git hooks. There is nothing to install. The dev toolchain is just Node (for static checks) and Google Chrome (to load and run the extension), both preinstalled on the VM.
+
+### Lint / build / test
+
+- No linter or build system. The only static gate is JS syntax checking, already listed under `Testing Map` and mirrored in `.github/workflows/release.yml`: `node --check content.js page-bridge.js popup.js options.js`.
+- There is no packaged app to build for development; the "app" is the unpacked extension loaded into Chrome.
+
+### Running and manually testing the extension
+
+- The built-in Translator API (Gemini Nano) only actually provisions and translates in the **branded** Google Chrome at `/usr/bin/google-chrome-stable`. Chrome-for-Testing binaries (e.g. from `@puppeteer/browsers`) expose `Translator`/`LanguageDetector` but the model stays stuck `downloading`, so they cannot demonstrate real translation.
+- Gotcha (the one that blocks automation): branded Chrome stable has **removed the `--load-extension` / `--disable-extensions-except` command-line switches**. Launching with those flags (directly or via puppeteer) silently loads only component extensions — the unpacked extension never appears. `--disable-features=DisableLoadExtensionCommandLineSwitch` does not re-enable it on this build.
+- So load the extension the way `README.md` documents (`本地调试`): open `chrome://extensions`, turn on Developer mode, click "Load unpacked", and select the repo root. The unpacked ID is derived from the load path; for `/workspace` it is deterministically `mfcnnpgffdelhlegadfaiedfiklhjacl`.
+- The popup must run in the extension origin. Open it as a tab at `chrome-extension://<id>/popup.html` (or via the toolbar icon). Opening `popup.html` over `file://` loads the HTML but breaks `chrome.storage` (`Cannot read properties of undefined (reading 'sync')`).
+- Readiness gate: hover translate buttons only appear after the popup has prepared the Translator model to `Ready` for the selected pair (state lives in `chrome.storage.sync`). The default target language is inferred from the browser locale (an English profile resolves to `en`), so set 目标语言 to Chinese to exercise en→zh.
+- For a local test page, serve article-like HTML over `http://` (content scripts match `<all_urls>` on http). `file://` pages additionally require enabling "Allow access to file URLs" per-extension, so http is simpler.
