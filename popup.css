@@ -195,6 +195,36 @@ select {
   margin-top: 12px;
 }
 
+.site-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fbfcfc;
+}
+
+.site-meta {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+#currentHost {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#toggleBlockSite.site-unblock {
+  color: var(--danger);
+}
+
 button {
   border: 0;
   border-radius: 10px;

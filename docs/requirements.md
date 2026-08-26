@@ -32,6 +32,7 @@ The original target example was English-to-Chinese, but the product direction is
 ### Popup Responsibility
 
 - Popup is the place for runtime capability readiness, language configuration, and page-level actions.
+- Popup can add or remove the current site from a translation blacklist in one click.
 - If Translator API resources are not ready, the page should not expose translation hover buttons yet.
 - Runtime status should be explicit and technically accurate.
 
@@ -55,6 +56,7 @@ Non-goals:
 
 - Allow configuration of globally translatable selectors.
 - Allow site-specific selector overrides.
+- Allow a hostname blacklist so translation never triggers on those sites.
 - Source language can be auto-detected.
 - Target language should default from browser preference, be selectable from supported languages, and persist.
 
@@ -85,6 +87,7 @@ The Angular Chinese docs experience at `https://v10.angular.cn/docs` is a refere
 - Use Chrome built-in Translator API where available.
 - Use Chrome built-in Language Detector API when source language is set to auto-detect.
 - Gracefully handle unsupported, downloadable, downloading, ready, and error runtime states.
+- Blacklisted sites must not show hover buttons, must not translate on click, and must not accept page-level translate-all.
 
 ## Non-Functional Requirements
 
