@@ -201,6 +201,15 @@ async function loadConfig() {
   return INLINE_TRANSLATE_STATE.config;
 }
 
+async function applyTranslationGate() {
+  await loadConfig();
+  INLINE_TRANSLATE_STATE.translationCache = new WeakMap();
+  collapseAll();
+  if (!translationTriggersEnabled()) {
+    hideButton();
+  }
+}
+
 function getLanguagePairKey() {
   const { sourceLanguage, targetLanguage } = INLINE_TRANSLATE_STATE.config || DEFAULT_CONFIG;
   return `${sourceLanguage}__${targetLanguage}`;
@@ -914,23 +923,17 @@ function bindEvents() {
     translateElement(sourceElement);
   });
 
-  chrome.storage.onChanged.addListener(async (changes, areaName) => {
-    if (areaName !== "sync" || !changes[STORAGE_KEY]) {
-      if (areaName === "sync" && changes[RUNTIME_KEY]) {
-        INLINE_TRANSLATE_STATE.runtime = changes[RUNTIME_KEY].newValue || null;
-        if (!translationTriggersEnabled()) {
-          hideButton();
-          collapseAll();
-        }
-      }
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== "sync") {
       return;
     }
 
-    await loadConfig();
-    INLINE_TRANSLATE_STATE.translationCache = new WeakMap();
-    collapseAll();
-    if (!translationTriggersEnabled()) {
-      hideButton();
+    if (changes[RUNTIME_KEY]) {
+      INLINE_TRANSLATE_STATE.runtime = changes[RUNTIME_KEY].newValue || null;
+    }
+
+    if (changes[STORAGE_KEY] || changes[RUNTIME_KEY]) {
+      void applyTranslationGate();
     }
   });
 
@@ -945,6 +948,13 @@ function bindEvents() {
     if (message?.type === "INLINE_TRANSLATE_COLLAPSE_ALL") {
       collapseAll();
       sendResponse({ ok: true });
+    }
+
+    if (message?.type === "INLINE_TRANSLATE_APPLY_CONFIG") {
+      applyTranslationGate()
+        .then(() => sendResponse({ ok: true, blocked: isCurrentHostBlocked() }))
+        .catch((error) => sendResponse({ ok: false, error: error.message }));
+      return true;
     }
 
     if (message?.type === "INLINE_TRANSLATE_STATUS") {

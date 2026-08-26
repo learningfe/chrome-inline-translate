@@ -21,7 +21,19 @@ Eligible English article-like text appears on many sites the user does not want 
 - Popup already owns page-level actions and readiness. Adding the current site there keeps the fast path next to 翻译整页.
 - Reusing `chrome.storage.sync` config avoids a second storage key and lets options edit the list with the rest of the rules.
 - Exact-host add from the popup is predictable for "this site". Suffix matching still lets a parent domain in options cover a family of hosts.
-- The gate lives in the content script, not in `manifest.json` `exclude_matches`, so toggling takes effect on already-open tabs through the existing storage listener.
+- The gate lives in the content script, not in `manifest.json` `exclude_matches`.
+
+## 2026-08-26: Live apply on the current tab
+
+Observation:
+
+- Writing `blockedHosts` to `chrome.storage.sync` alone did not reliably hide or restore hover buttons on an already-open article tab. A manual reload made the new gate take effect.
+
+Decision:
+
+- Popup still persists `blockedHosts` in the shared config.
+- After the write, popup also sends `INLINE_TRANSLATE_APPLY_CONFIG` to the current page tab so that tab reloads config, collapses leftover panels, and re-evaluates the gate immediately.
+- The storage listener still calls the same apply path so other open tabs converge when they receive the change.
 
 ## Non-goals
 

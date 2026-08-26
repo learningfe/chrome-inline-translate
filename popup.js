@@ -286,6 +286,11 @@ async function toggleBlockSite() {
     : [...hosts, currentHost];
 
   await persistBlockedHosts(nextHosts);
+  try {
+    await sendMessageToTab({ type: "INLINE_TRANSLATE_APPLY_CONFIG" });
+  } catch {
+    // The content script may be missing on chrome:// or unrestored tabs.
+  }
   renderSiteControls();
   if (!isHostBlocked(currentHost, currentConfig.blockedHosts)) {
     setStatus("已取消屏蔽，此站恢复翻译。");
