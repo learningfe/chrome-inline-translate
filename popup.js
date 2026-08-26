@@ -29,12 +29,14 @@ const LANGUAGE_OPTIONS = [
 
 const DEFAULT_CONFIG = {
   sourceLanguage: "auto",
-  targetLanguage: inferPreferredTargetLanguage()
+  targetLanguage: inferPreferredTargetLanguage(),
+  blockedHosts: []
 };
 
 let currentConfig = null;
 let currentRuntime = null;
 let currentAvailability = null;
+let currentHost = null;
 
 function normalizeLanguageCode(language) {
   if (!language || language === "auto") {
@@ -55,8 +57,58 @@ function normalizeConfig(config) {
   return {
     ...config,
     sourceLanguage: normalizeLanguageCode(config?.sourceLanguage) || "auto",
-    targetLanguage: normalizeLanguageCode(config?.targetLanguage) || "zh"
+    targetLanguage: normalizeLanguageCode(config?.targetLanguage) || "zh",
+    blockedHosts: normalizeBlockedHosts(config?.blockedHosts)
   };
+}
+
+function canonicalizeHost(value) {
+  const raw = String(value || "").trim().toLowerCase();
+  if (!raw) {
+    return "";
+  }
+
+  try {
+    if (raw.includes("://")) {
+      return new URL(raw).hostname.toLowerCase();
+    }
+  } catch {
+    return "";
+  }
+
+  return raw.replace(/\/.*$/, "").replace(/^\.+|\.+$/g, "");
+}
+
+function normalizeBlockedHosts(hosts) {
+  if (!Array.isArray(hosts)) {
+    return [];
+  }
+
+  return [...new Set(hosts.map(canonicalizeHost).filter(Boolean))];
+}
+
+function hostnameMatchesRule(hostname, ruleHost) {
+  return hostname === ruleHost || hostname.endsWith(`.${ruleHost}`);
+}
+
+function isHostBlocked(hostname, blockedHosts) {
+  if (!hostname) {
+    return false;
+  }
+
+  return (blockedHosts || []).some((blockedHost) => hostnameMatchesRule(hostname, blockedHost));
+}
+
+function getPageTabHostname(url) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    return parsed.hostname.toLowerCase();
+  } catch {
+    return null;
+  }
 }
 
 function inferPreferredTargetLanguage() {
@@ -179,8 +231,72 @@ async function updateRuntime(partialRuntime) {
 }
 
 async function getCurrentTab() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  return tab;
+  const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (active?.url && getPageTabHostname(active.url)) {
+    return active;
+  }
+
+  const tabs = await chrome.tabs.query({ currentWindow: true });
+  return tabs.find((tab) => getPageTabHostname(tab.url)) || active;
+}
+
+function renderSiteControls() {
+  const hostNode = $("currentHost");
+  const button = $("toggleBlockSite");
+  const translateAllButton = $("translateAll");
+  const blocked = isHostBlocked(currentHost, currentConfig?.blockedHosts);
+
+  if (!currentHost) {
+    hostNode.textContent = "非网页";
+    button.hidden = true;
+    translateAllButton.disabled = false;
+    return;
+  }
+
+  hostNode.textContent = currentHost;
+  button.hidden = false;
+  button.textContent = blocked ? "取消屏蔽" : "屏蔽此站";
+  button.classList.toggle("site-unblock", blocked);
+  translateAllButton.disabled = blocked;
+
+  if (blocked) {
+    setStatus("当前站点已加入黑名单，不会触发翻译。");
+  }
+}
+
+async function persistBlockedHosts(blockedHosts) {
+  currentConfig = normalizeConfig({
+    ...currentConfig,
+    blockedHosts
+  });
+  await chrome.storage.sync.set({
+    [STORAGE_KEY]: currentConfig
+  });
+}
+
+async function toggleBlockSite() {
+  if (!currentHost) {
+    return;
+  }
+
+  const hosts = currentConfig?.blockedHosts || [];
+  const blocked = isHostBlocked(currentHost, hosts);
+  const nextHosts = blocked
+    ? hosts.filter((host) => !hostnameMatchesRule(currentHost, host))
+    : [...hosts, currentHost];
+
+  await persistBlockedHosts(nextHosts);
+  try {
+    await sendMessageToTab({ type: "INLINE_TRANSLATE_APPLY_CONFIG" });
+  } catch {
+    // The content script may be missing on chrome:// or unrestored tabs.
+  }
+  renderSiteControls();
+  if (!isHostBlocked(currentHost, currentConfig.blockedHosts)) {
+    setStatus("已取消屏蔽，此站恢复翻译。");
+  } else {
+    setStatus("已屏蔽当前站点，此站不再触发翻译。");
+  }
 }
 
 async function sendMessageToTab(message) {
@@ -287,6 +403,7 @@ async function inspectAvailability() {
   }
 
   renderRuntime();
+  renderSiteControls();
 }
 
 async function prepareModel() {
@@ -352,11 +469,17 @@ async function prepareModel() {
     setStatus(message);
   } finally {
     renderRuntime();
+    renderSiteControls();
     $("prepareModel").disabled = false;
   }
 }
 
 async function translateAll() {
+  if (isHostBlocked(currentHost, currentConfig?.blockedHosts)) {
+    setStatus("当前站点已加入黑名单，不会触发翻译。");
+    return;
+  }
+
   if (currentRuntime?.translator?.status !== "ready") {
     setStatus("请先准备好翻译能力。");
     return;
@@ -365,6 +488,10 @@ async function translateAll() {
   const response = await sendMessageToTab({ type: "INLINE_TRANSLATE_TRANSLATE_ALL" });
   if (!response?.ok) {
     setStatus(response?.error || "整页翻译失败。");
+    return;
+  }
+  if (response.blocked) {
+    setStatus("当前站点已加入黑名单，不会触发翻译。");
     return;
   }
   setStatus(response.count > 0 ? `已翻译 ${response.count} 段。` : "当前页没有命中可翻译文案。");
@@ -385,6 +512,7 @@ async function init() {
   $("prepareModel").addEventListener("click", prepareModel);
   $("translateAll").addEventListener("click", translateAll);
   $("collapseAll").addEventListener("click", collapseAll);
+  $("toggleBlockSite").addEventListener("click", toggleBlockSite);
   $("openOptions").addEventListener("click", () => chrome.runtime.openOptionsPage());
   $("sourceLanguage").addEventListener("change", async () => {
     await saveConfig();
@@ -395,6 +523,8 @@ async function init() {
     await inspectAvailability();
   });
 
+  const pageTab = await getCurrentTab();
+  currentHost = getPageTabHostname(pageTab?.url);
   await inspectAvailability();
 }
 

@@ -61,7 +61,8 @@ const DEFAULT_CONFIG = {
     "developer.chrome.com": {
       selectors: ["main h1", "main h2", "main h3", "main p", "main ul", "main ol", "main blockquote"]
     }
-  }
+  },
+  blockedHosts: []
 };
 
 function normalizeLanguageCode(language) {
@@ -83,7 +84,8 @@ function normalizeConfig(config) {
     sourceLanguage: normalizeLanguageCode(config?.sourceLanguage) || "auto",
     targetLanguage: normalizeLanguageCode(config?.targetLanguage) || "zh",
     selectors: normalizeSelectorList(config?.selectors || DEFAULT_CONFIG.selectors),
-    siteRules: normalizeSiteRules(config?.siteRules || DEFAULT_CONFIG.siteRules)
+    siteRules: normalizeSiteRules(config?.siteRules || DEFAULT_CONFIG.siteRules),
+    blockedHosts: normalizeBlockedHosts(config?.blockedHosts)
   };
 }
 
@@ -121,6 +123,52 @@ function normalizeSiteRules(siteRules) {
   return Object.fromEntries(normalizedEntries);
 }
 
+function canonicalizeHost(value) {
+  const raw = String(value || "").trim().toLowerCase();
+  if (!raw) {
+    return "";
+  }
+
+  try {
+    if (raw.includes("://")) {
+      return new URL(raw).hostname.toLowerCase();
+    }
+  } catch {
+    return "";
+  }
+
+  return raw.replace(/\/.*$/, "").replace(/^\.+|\.+$/g, "");
+}
+
+function normalizeBlockedHosts(hosts) {
+  if (!Array.isArray(hosts)) {
+    return [];
+  }
+
+  return [...new Set(hosts.map(canonicalizeHost).filter(Boolean))];
+}
+
+function hostnameMatchesRule(hostname, ruleHost) {
+  // Same domain rule as siteRules: listing example.com also covers docs.example.com.
+  return hostname === ruleHost || hostname.endsWith(`.${ruleHost}`);
+}
+
+function isHostBlocked(hostname, blockedHosts) {
+  if (!hostname) {
+    return false;
+  }
+
+  return (blockedHosts || []).some((blockedHost) => hostnameMatchesRule(hostname, blockedHost));
+}
+
+function isCurrentHostBlocked() {
+  return isHostBlocked(window.location.hostname, INLINE_TRANSLATE_STATE.config?.blockedHosts);
+}
+
+function translationTriggersEnabled() {
+  return translatorIsReady() && !isCurrentHostBlocked();
+}
+
 function mergeConfig(baseConfig, hostname) {
   const nextConfig = structuredClone(baseConfig);
   const siteRule = Object.entries(baseConfig.siteRules || {}).find(([domain]) => {
@@ -151,6 +199,15 @@ async function loadConfig() {
   INLINE_TRANSLATE_STATE.config = mergeConfig(merged, window.location.hostname);
   INLINE_TRANSLATE_STATE.runtime = stored[RUNTIME_KEY] || null;
   return INLINE_TRANSLATE_STATE.config;
+}
+
+async function applyTranslationGate() {
+  await loadConfig();
+  INLINE_TRANSLATE_STATE.translationCache = new WeakMap();
+  collapseAll();
+  if (!translationTriggersEnabled()) {
+    hideButton();
+  }
 }
 
 function getLanguagePairKey() {
@@ -253,7 +310,7 @@ function findEligibleElement(startNode) {
 }
 
 function updateButtonPosition(element) {
-  if (!INLINE_TRANSLATE_STATE.button || !element || !translatorIsReady()) {
+  if (!INLINE_TRANSLATE_STATE.button || !element || !translationTriggersEnabled()) {
     return;
   }
 
@@ -703,6 +760,11 @@ function isInteractiveNode(target) {
 }
 
 async function translateElement(element, options = {}) {
+  if (isCurrentHostBlocked()) {
+    hideButton();
+    return;
+  }
+
   if (!translatorIsReady()) {
     showTranslationError(element, "本地翻译能力尚未准备好，请先在插件弹窗中下载并准备语言包。");
     return;
@@ -753,6 +815,10 @@ async function translateElement(element, options = {}) {
 }
 
 async function translateAllVisible() {
+  if (isCurrentHostBlocked()) {
+    return { count: 0, blocked: true };
+  }
+
   const selector = getCombinedSelectors();
   const candidates = Array.from(document.querySelectorAll(selector)).filter(elementIsEligible);
   if (candidates.length === 0) {
@@ -797,7 +863,7 @@ async function onTranslateButtonClick(event) {
 }
 
 function handlePointerMove(event) {
-  if (!translatorIsReady()) {
+  if (!translationTriggersEnabled()) {
     hideButton();
     return;
   }
@@ -857,23 +923,17 @@ function bindEvents() {
     translateElement(sourceElement);
   });
 
-  chrome.storage.onChanged.addListener(async (changes, areaName) => {
-    if (areaName !== "sync" || !changes[STORAGE_KEY]) {
-      if (areaName === "sync" && changes[RUNTIME_KEY]) {
-        INLINE_TRANSLATE_STATE.runtime = changes[RUNTIME_KEY].newValue || null;
-        if (!translatorIsReady()) {
-          hideButton();
-          collapseAll();
-        }
-      }
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== "sync") {
       return;
     }
 
-    await loadConfig();
-    INLINE_TRANSLATE_STATE.translationCache = new WeakMap();
-    collapseAll();
-    if (!translatorIsReady()) {
-      hideButton();
+    if (changes[RUNTIME_KEY]) {
+      INLINE_TRANSLATE_STATE.runtime = changes[RUNTIME_KEY].newValue || null;
+    }
+
+    if (changes[STORAGE_KEY] || changes[RUNTIME_KEY]) {
+      void applyTranslationGate();
     }
   });
 
@@ -888,6 +948,13 @@ function bindEvents() {
     if (message?.type === "INLINE_TRANSLATE_COLLAPSE_ALL") {
       collapseAll();
       sendResponse({ ok: true });
+    }
+
+    if (message?.type === "INLINE_TRANSLATE_APPLY_CONFIG") {
+      applyTranslationGate()
+        .then(() => sendResponse({ ok: true, blocked: isCurrentHostBlocked() }))
+        .catch((error) => sendResponse({ ok: false, error: error.message }));
+      return true;
     }
 
     if (message?.type === "INLINE_TRANSLATE_STATUS") {

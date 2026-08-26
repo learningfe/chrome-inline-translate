@@ -58,6 +58,11 @@ Use these layers of verification after changing inline rendering or translation 
    - Source-to-translation spacing should stay compact and predictable
    - Translation-to-next-block spacing should preserve article rhythm
    - List translation must remain `ul/ol > li`, not flattened text
+5. Site blacklist checks
+   - Popup can add the current hostname to `blockedHosts` in one click
+   - A blocked host must not show hover buttons, must not translate on click, and must disable translate-all
+   - Unblocking the current host restores the normal ready-state behavior
+   - Blocking host A must not disable translation on an unrelated host B
 
 ## Known Important Test URLs
 

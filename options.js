@@ -35,7 +35,8 @@ const DEFAULT_CONFIG = {
     "developer.chrome.com": {
       selectors: ["main h1", "main h2", "main h3", "main p", "main ul", "main ol", "main blockquote"]
     }
-  }
+  },
+  blockedHosts: []
 };
 
 function setMessage(text, isError = false) {
@@ -54,10 +55,37 @@ async function loadEditor() {
   document.getElementById("configEditor").value = JSON.stringify(config, null, 2);
 }
 
+function canonicalizeHost(value) {
+  const raw = String(value || "").trim().toLowerCase();
+  if (!raw) {
+    return "";
+  }
+
+  try {
+    if (raw.includes("://")) {
+      return new URL(raw).hostname.toLowerCase();
+    }
+  } catch {
+    return "";
+  }
+
+  return raw.replace(/\/.*$/, "").replace(/^\.+|\.+$/g, "");
+}
+
+function normalizeBlockedHosts(hosts) {
+  if (!Array.isArray(hosts)) {
+    return [];
+  }
+
+  return [...new Set(hosts.map(canonicalizeHost).filter(Boolean))];
+}
+
 async function saveEditor() {
   try {
     const raw = document.getElementById("configEditor").value;
     const parsed = JSON.parse(raw);
+    parsed.blockedHosts = normalizeBlockedHosts(parsed.blockedHosts);
+    document.getElementById("configEditor").value = JSON.stringify(parsed, null, 2);
     await chrome.storage.sync.set({ [STORAGE_KEY]: parsed });
     setMessage("配置已保存，当前打开的页面会在下一次存储变更时自动刷新规则。");
   } catch (error) {
